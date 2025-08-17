@@ -1,0 +1,49 @@
+services:
+  mongo:
+    image: mongo:7
+    container_name: taskmaster_mongo
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+  mongo-express:
+    image: mongo-express:1.0.2-18
+    restart: unless-stopped
+    ports:
+      - "8081:8081"
+    environment:
+      ME_CONFIG_MONGODB_SERVER: mongo
+      ME_CONFIG_BASICAUTH: "false"
+    depends_on:
+      - mongo
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./backend:/app          # Mount local backend code into container
+      - /app/node_modules       # Prevent overwriting node_modules
+      - ./backend/uploads:/app/uploads
+    command: ["npm", "run", "dev"]  # use nodemon for hot reload
+    depends_on:
+      - mongo
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    env_file:
+      - ./frontend/.env
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend:/app        # Mount local frontend code into container
+      - /app/node_modules      # Prevent overwriting node_modules
+    command: ["npm", "run", "dev", "--", "--host", "0.0.0.0"]  # run Vite dev server
+    depends_on:
+      - backend
+
+volumes:
+  mongo_data:
